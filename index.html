@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Oussama Jaffal · Robot learning portfolio</title>
+<meta name="description" content="Oussama Jaffal: reinforcement learning for contact-rich dual-arm assembly and legged locomotion.">
+<link rel="stylesheet" href="assets/style.css?v=b5126f5">
+</head>
+<body>
+
+<nav>
+  <div class="wrap">
+    <a class="name" href="#top">Oussama Jaffal</a>
+    <a href="#thesis">MSc thesis</a>
+    <a href="#real">Real robot</a>
+    <a href="#lbracket">L-bracket insertion</a>
+    <a href="#adapt">AdaPT</a>
+    <a href="#varymorph">Publication</a>
+    <a href="#contact">Contact</a>
+  </div>
+</nav>
+
+<header class="hero" id="top">
+  <div class="wrap">
+    <aside class="corner-contact">
+      <div class="cc-title">Contact</div>
+      <a href="mailto:oussama.jaffal@alumni.epfl.ch">oussama.jaffal@alumni.epfl.ch</a>
+      <a href="tel:+41788018199">+41 78 801 81 99</a>
+      <a href="https://www.linkedin.com/in/oussama-jaffal/">LinkedIn</a>
+      <span>Lausanne, Switzerland</span>
+    </aside>
+    <h1>Oussama Jaffal</h1>
+    <p class="lead">Robot learning for contact-rich manipulation and legged locomotion: reinforcement learning in
+      Isaac Lab, force/tactile/vision sensing, and the tooling to train and evaluate it at scale.
+      Robotics Application Engineer (Research) at CynLr; MSc Robotics, EPFL.</p>
+    <div class="links">
+      <a class="btn" href="assets/cv_oussama_jaffal.pdf">CV (PDF)</a>
+      <a class="btn" href="assets/thesis_oussama_jaffal.pdf">MSc thesis (PDF)</a>
+      <a class="btn" href="https://ieeexplore.ieee.org/document/10976269">varyMorph paper (IEEE)</a>
+    </div>
+  </div>
+</header>
+
+<!-- ============================================================ THESIS -->
+<section id="thesis">
+  <div class="wrap">
+    <p class="kicker">Master's thesis · EPFL Biorobotics Laboratory × CynLr · 2026</p>
+    <h2>Hierarchical RL with tactile-visual fusion for corrective behaviours in dual-arm assembly</h2>
+    <p class="meta">Supervisor Dr. Michael Bombile · Thesis adviser Prof. Auke Jan Ijspeert ·
+      <a href="assets/thesis_oussama_jaffal.pdf">full thesis (115 pages)</a></p>
+
+    <h3>The problem</h3>
+    <p>In <b>fixtureless dual-arm insertion</b> both parts are held by robot arms: nothing is clamped, so the
+      task is defined only by the relative pose of the two parts, and either arm can advance it. Once the parts
+      touch, a millimetre of position error or a few degrees of orientation error turns into large forces and
+      jamming, and the cameras lose sight of the mating faces as the arms close in. The last stage of alignment
+      therefore has to come from what the arms feel: force/torque at the wrist and tactile pads in the gripper.</p>
+
+    <h3>The approach</h3>
+    <ul class="tight">
+      <li><b>Task frame anchored at the receptacle.</b> Every quantity (relative pose, errors, actions, workspace
+        bounds, sensed wrench) is expressed in a frame attached to the receptacle, so a policy trained at one
+        insertion direction works at any other. Validated across four insertion attitudes.</li>
+      <li><b>Two layers, one skill library.</b> A skill layer is trained on one arm on the general, asymmetric
+        insertion task (parts fit in only one orientation). Symmetric parts are the special case where every
+        orientation fits, so the same trained skills cover both part families without retraining. A coordination
+        layer then runs the frozen skills on either arm of the two-arm cell.</li>
+      <li><b>Primitive chain with gated execution.</b> The skill is split into approach, contact, fit, rotate,
+        align, insert; one policy executes every stage. Either a scripted sequencer or a <b>learned manager</b>
+        chooses the active stage and, after a detected failure, the stage to resume from. The two differ in exactly
+        one component, which makes the comparison clean, and every episode records where and why it failed.</li>
+      <li><b>Only signals a real robot has.</b> Policies see compensated force/torque, optional tactile features
+        and nothing privileged. Stereo vision measures the parts' 6-DoF poses to set up the task frame; it is not a
+        policy input.</li>
+    </ul>
+
+    <div>
+      <figure>
+        <img src="assets/img/thesis_architecture.png" alt="Two-layer architecture: skill layer and coordination layer">
+        <figcaption>Architecture. Bottom: the skill layer (flat policy F, or the primitive chain driven by a
+          scripted sequencer S or a learned manager H). Top: three ways to coordinate the two arms with the frozen
+          library.</figcaption>
+      </figure>
+      <figure>
+        <img src="assets/img/thesis_primitive_chain.png" alt="Primitive chain: approach, contact, fit, rotate, align, insert">
+        <figcaption>The primitive chain. Each stage has entry gates on pose, wrench and depth, its own action mask
+          and reward; failure detectors (jam, overload, stall, timeout) hand control back to the sequencer or the
+          manager.</figcaption>
+      </figure>
+    </div>
+
+    <h3>Results (simulation, Isaac Lab)</h3>
+    <div class="stats">
+      <div class="stat"><b>88.1%</b><span>single-arm asymmetric insertion, ±30° initial yaw, 4 attitudes</span></div>
+      <div class="stat"><b>98.4%</b><span>symmetric parts, zero-shot (never trained on them)</span></div>
+      <div class="stat"><b>90.7% vs 65.5%</b><span>two-arm cell: composed skills vs one flat policy</span></div>
+      <div class="stat"><b>7× fewer</b><span>grasp losses with tactile sensing (2.7% vs 20.8%)</span></div>
+    </div>
+    <table>
+      <tr><th>Question</th><th>Finding</th></tr>
+      <tr><td>Does structure help?</td><td>It costs 2 points on one arm (86.1% staged vs 88.1% flat) and wins about
+        20 points in the two-arm cell: 90.7% vs 65.5% on symmetric parts, 76.1% vs 56.7% on asymmetric parts. Independent
+        per-arm policies without coordination reach only 8.6%.</td></tr>
+      <tr><td>Does a learned manager help recovery?</td><td>It converts 35.6% of the most-retried episodes and
+        eliminates timeouts; its 3-point overall margin over a fixed retry rule is not significant at these
+        counts (p ≈ 0.08).</td></tr>
+      <tr><td>What does touch add?</td><td>Tactile pads cut grasp losses from 20.8% to 2.7% and reach success
+        faster (6.4 s vs 7.3 s). A modality ablation shows the gain comes from in-hand state that only the pads
+        observe, not from nominal alignment.</td></tr>
+      <tr><td>Vision accuracy</td><td>The stereo pipeline places the task frame within 0.6–2.5 mm and ≤1.05° of
+        ground truth across three receptacle orientations.</td></tr>
+    </table>
+
+    <h3>Videos</h3>
+    <div class="grid2">
+      <figure>
+        <video poster="assets/img/thesis_manager_retry_poster.jpg" src="assets/videos/thesis_manager_retry.mp4" autoplay muted loop playsinline preload="metadata"></video>
+        <figcaption><b>Learned manager with a retry.</b> Two arms, asymmetric parts. The manager picks the active
+          primitive and, after a detected failure, the stage to resume from. Right: manager choice and each arm's
+          flange force. Real time.</figcaption>
+      </figure>
+      <figure>
+        <video poster="assets/img/thesis_tactile_poster.jpg" src="assets/videos/thesis_tactile.mp4" autoplay muted loop playsinline preload="metadata"></video>
+        <figcaption><b>Tactile two-arm insertion.</b> One frozen recurrent policy, gel tactile pads on both grippers.
+          Right: each arm's force and the taxel maps of the active pads, with the contact patch's long axis.</figcaption>
+      </figure>
+      <figure>
+        <video poster="assets/img/thesis_vision_sym_poster.jpg" src="assets/videos/thesis_vision_sym.mp4" autoplay muted loop playsinline preload="metadata"></video>
+        <figcaption><b>Vision in the loop, three receptacle orientations.</b> Stereo depth, segmented hole and the
+          measured task frame; the arm approaches along the measured bore and the policy inserts by feel.</figcaption>
+      </figure>
+      <figure>
+        <video poster="assets/img/thesis_vision_asym_poster.jpg" src="assets/videos/thesis_vision_asym.mp4" autoplay muted loop playsinline preload="metadata"></video>
+        <figcaption><b>Asymmetric parts, yaw corrected by feel.</b> Vision measures position and bore only; the
+          policy nulls up to 25° of relative yaw from force feedback (25° → under 1°).</figcaption>
+      </figure>
+      <figure>
+        <video poster="assets/img/thesis_decentral_poster.jpg" src="assets/videos/thesis_decentral.mp4" autoplay muted loop playsinline preload="metadata"></video>
+        <figcaption><b>Decentralised two-arm insertion.</b> One policy per arm, no communication, ±30° relative yaw;
+          three successful attempts.</figcaption>
+      </figure>
+      <figure>
+        <video poster="assets/img/thesis_dual_vision_poster.jpg" src="assets/videos/thesis_dual_vision.mp4" autoplay muted loop playsinline preload="metadata"></video>
+        <figcaption><b>Full pipeline, step by step.</b> (1) Each arm presents its part to its wrist cameras,
+          (2) stereo point clouds measure each part's yaw, (3) the arms return and stage, (4) the wrists re-centre,
+          (5) the 94° yaw difference is corrected, (6) the learned manager and executor insert.</figcaption>
+      </figure>
+    </div>
+
+  </div>
+</section>
+
+<!-- ============================================================ REAL ROBOT -->
+<section id="real">
+  <div class="wrap">
+    <p class="kicker">Real robot · CyRo cell</p>
+    <h2>Insertion on the real cell</h2>
+    <div class="realgrid">
+      <figure>
+        <video src="assets/videos/real_insertion.mp4" poster="assets/img/real_insertion_poster.jpg"
+               autoplay muted loop playsinline preload="metadata"></video>
+        <figcaption>Phone recording, edited: approach and transfer at 4×, the two insertions at 1.5×.</figcaption>
+      </figure>
+      <div>
+        <p>The arm brings a printed peg to two printed receptacles on the CyRo cell and seats it in both, one after the
+          other: first the <b>orange receptacle at 0.5 mm clearance</b>, then the <b>green receptacle at 1 mm
+          clearance</b>.</p>
+        <div class="stats" style="grid-template-columns: 1fr 1fr">
+          <div class="stat"><b>2 / 2</b><span>insertions seated in this recording</span></div>
+          <div class="stat"><b>0.5 mm</b><span>tightest clearance (orange receptacle)</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ L-BRACKET -->
+<section id="lbracket">
+  <div class="wrap">
+    <p class="kicker">CynLr · 2026</p>
+    <h2>Dual-arm L-bracket insertion</h2>
+    <p>One arm holds an L bracket, the other an M6 screw. Two policies run in sequence: the first puts the screw into
+      the bracket's foot hole, the second slides the bracket until its hole meets the plate hole and the screw goes
+      through. Both are trained with the real cell's settings: impedance control with randomised stiffness,
+      33–67 ms command latency, friction randomisation and force caps on both arms.</p>
+    <div class="stats">
+      <div class="stat"><b>99.1%</b><span>full insertion, 1,915 evaluation episodes</span></div>
+      <div class="stat"><b>&lt; 20 N</b><span>peak contact force on either arm, every episode</span></div>
+      <div class="stat"><b>9.7 s</b><span>median time for both stages</span></div>
+      <div class="stat"><b>2 learners</b><span>handover between arms mid-episode</span></div>
+    </div>
+    <figure>
+      <video poster="assets/img/lbracket_rl_policy_poster.jpg" src="assets/videos/lbracket_rl_policy.mp4" autoplay muted loop playsinline preload="metadata"></video>
+      <figcaption><b>RL policy, both position errors 2.5 mm.</b> Policy 1 inserts the screw into the bracket, then
+        policy 2 leads with the screw arm while the bracket follows. Right: true position errors and the force at each
+        wrist (F/T sensor).</figcaption>
+    </figure>
+  </div>
+</section>
+
+<!-- ============================================================ ADAPT -->
+<section id="adapt">
+  <div class="wrap">
+    <p class="kicker">KM-RoBoTa · 2025</p>
+    <h2>AdaPT: any legged body, any gait</h2>
+    <p><b>AdaPT</b> automates the path from a robot design to a trained locomotion controller in simulation, with
+      <b>gait conditioning</b>: one policy per body follows whichever biologically or
+      literature-inspired gait it is asked for, across bodies with different numbers of legs.</p>
+    <ul class="tight">
+      <li><b>Gait on demand.</b> The gait is a command, like the speed; switching gait needs no retraining.</li>
+      <li><b>Morphology-agnostic.</b> The same pipeline trains two- to six-legged bodies generated by
+        varyMorph, with no per-body tuning.</li>
+      <li><b>Clean, stable motion.</b> Training favours footfalls that follow the requested pattern, left/right
+        symmetry and an upright, natural posture.</li>
+    </ul>
+    <table>
+      <tr><th>Body</th><th>Gaits</th><th>Reference</th></tr>
+      <tr><td>Quadruped</td><td>walk, trot, pace</td><td>Hildebrand's classification of animal gaits</td></tr>
+      <tr><td>Tripod</td><td>wave, bound</td><td>Multi-legged robot literature (no three-legged animal exists)</td></tr>
+      <tr><td>Pentapod</td><td>wave, alternating</td><td>Multi-legged robot literature</td></tr>
+    </table>
+    <h3>Videos</h3>
+    <p>Under each clip, one row per foot: pale is the requested pattern, dark is the actual foot contact.</p>
+    <div class="grid3">
+      <figure>
+        <video poster="assets/img/adapt_quadruped_poster.jpg" src="assets/videos/adapt_quadruped.mp4" autoplay muted loop playsinline preload="metadata"></video>
+        <figcaption><b>Quadruped, one policy, three gaits:</b> walk, trot and pace, switched only by the gait command.</figcaption>
+      </figure>
+      <figure>
+        <video poster="assets/img/adapt_tripod_poster.jpg" src="assets/videos/adapt_tripod.mp4" autoplay muted loop playsinline preload="metadata"></video>
+        <figcaption><b>Tripod, two gaits:</b> wave and bound, on its own body.</figcaption>
+      </figure>
+      <figure>
+        <video poster="assets/img/adapt_pentapod_poster.jpg" src="assets/videos/adapt_pentapod.mp4" autoplay muted loop playsinline preload="metadata"></video>
+        <figcaption><b>Pentapod, two gaits:</b> wave and alternating, on a long five-legged body.</figcaption>
+      </figure>
+    </div>
+    <p>Evaluated on 100 robots per gait for 20 s each.</p>
+    <table>
+      <tr><th>Body · gait</th><th class="num">Foot contacts matching the gait</th><th class="num">Speed reached (of commanded)</th><th class="num">Falls</th></tr>
+      <tr><td>Quadruped · walk</td><td class="num">99.8%</td><td class="num">95%</td><td class="num">0 / 100</td></tr>
+      <tr><td>Quadruped · trot</td><td class="num">99.3%</td><td class="num">100%</td><td class="num">0 / 100</td></tr>
+      <tr><td>Quadruped · pace</td><td class="num">97.1%</td><td class="num">99%</td><td class="num">0 / 100</td></tr>
+      <tr><td>Tripod · wave</td><td class="num">96.9%</td><td class="num">93%</td><td class="num">0 / 100</td></tr>
+      <tr><td>Tripod · bound</td><td class="num">98.1%</td><td class="num">91%</td><td class="num">0 / 100</td></tr>
+      <tr><td>Pentapod · wave</td><td class="num">98.2%</td><td class="num">95%</td><td class="num">0 / 100</td></tr>
+      <tr><td>Pentapod · alternating</td><td class="num">100%</td><td class="num">98%</td><td class="num">0 / 100</td></tr>
+    </table>
+  </div>
+</section>
+
+<!-- ============================================================ VARYMORPH -->
+<section id="varymorph">
+  <div class="wrap">
+    <p class="kicker">Publication · first author</p>
+    <h2>varyMorph</h2>
+    <div class="paper">
+      <div class="title">varyMorph, a Simple Tool to Automatically Generate Legged Robot Morphologies</div>
+      <div class="authors"><b>Oussama Jaffal</b>, Zahra Taghizadeh, Melike Cezayirlioglu, Weipeng Li, Xuan Wu, Kamilo Melo</div>
+      <div class="meta" style="margin:0 0 12px">2025 11th International Conference on Mechatronics and Robotics Engineering (ICMRE),
+        Lille, France · IEEE · pp. 241–246</div>
+      <div class="links">
+        <a class="btn" href="https://ieeexplore.ieee.org/document/10976269">IEEE Xplore</a>
+        <a class="btn" href="https://doi.org/10.1109/ICMRE64970.2025.10976269">DOI</a>
+      </div>
+    </div>
+    <p style="margin-top:18px">varyMorph generates legged robot models programmatically, in URDF and USD. It
+      randomises the number of legs (two to six), body and leg dimensions, density and centre of mass, and writes
+      hundreds to thousands of valid designs in minutes, ready for Isaac Sim/Lab, MuJoCo, Isaac Gym and RaiSim.
+      Generation time scales near-linearly with model complexity and batch size, on workstation and desktop
+      hardware alike. It is the source of the quadruped, tripod and pentapod in the AdaPT section above.</p>
+  </div>
+</section>
+
+<!-- ============================================================ CONTACT -->
+<section id="contact">
+  <div class="wrap">
+    <p class="kicker">Contact</p>
+    <h2>Get in touch</h2>
+    <p>Based in Lausanne, Switzerland. Open to conversations about robot learning, manipulation and legged
+      locomotion.</p>
+    <div class="links">
+      <a class="btn" href="mailto:oussama.jaffal@alumni.epfl.ch">oussama.jaffal@alumni.epfl.ch</a>
+      <a class="btn" href="tel:+41788018199">+41 78 801 81 99</a>
+      <a class="btn" href="https://www.linkedin.com/in/oussama-jaffal/">LinkedIn</a>
+      <a class="btn" href="assets/cv_oussama_jaffal.pdf">CV (PDF)</a>
+    </div>
+    <p style="margin-top:18px">Earlier EPFL course and semester projects (drone mapping and vehicle tracking, mobile robot navigation, rocket MPC, multimodal meme classification, RL posture regulation, COVID data analysis): <a href="https://oussama1209.github.io/projects/">oussama1209.github.io/projects</a>.</p>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">Oussama Jaffal</div>
+</footer>
+
+</body>
+</html>
